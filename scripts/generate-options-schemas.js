@@ -3,7 +3,8 @@ import * as schemas from '../src/openapi-ts/schemas.gen.ts';
 
 const types = [ 'Ping', 'Traceroute', 'Dns', 'Mtr', 'Http' ];
 
-// Replaces each reference with its schema, and each object schema with its properties.
+// Replaces each reference with its schema, merges the parts of "allOf",
+// and replaces each object schema with its properties.
 const resolve = (schema) => {
 	if (Array.isArray(schema)) {
 		return schema.map(resolve);
@@ -15,6 +16,11 @@ const resolve = (schema) => {
 
 	if (schema.$ref) {
 		return resolve(schemas[`${schema.$ref.split('/').pop()}Schema`]);
+	}
+
+	if (schema.allOf) {
+		const { allOf, ...rest } = schema;
+		return Object.assign({}, ...allOf.map(resolve), resolve(rest));
 	}
 
 	return Object.fromEntries(Object.entries(schema.properties ?? schema).map(([ key, value ]) => [ key, resolve(value) ]));

@@ -135,7 +135,14 @@ export const MeasurementDnsOptionsSchema = {
 			default: 53,
 		},
 		ipVersion: {
-			$ref: '#/components/schemas/IpVersion',
+			allOf: [
+				{
+					$ref: '#/components/schemas/IpVersion',
+				},
+				{
+					description: 'EXPERIMENTAL: The IP version to use. Only allowed if the resolver is a hostname.\n',
+				},
+			],
 		},
 		trace: {
 			type: 'boolean',

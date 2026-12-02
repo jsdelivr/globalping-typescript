@@ -95,7 +95,7 @@ export const DnsOptionsSchema = {
 	},
 	ipVersion: {
 		type: 'integer',
-		description: 'EXPERIMENTAL: The IP version to use. Only allowed if the target is a hostname.\n',
+		description: 'EXPERIMENTAL: The IP version to use. Only allowed if the resolver is a hostname.\n',
 		enum: [ 4, 6 ],
 		default: 4,
 	},

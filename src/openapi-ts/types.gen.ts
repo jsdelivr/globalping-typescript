@@ -134,7 +134,7 @@ export type MeasurementDnsOptions = {
 	 * The port number to send the query to.
 	 */
 	port?: number;
-	ipVersion?: IpVersion;
+	ipVersion?: IpVersion & unknown;
 
 	/**
 	 * Toggles tracing of the delegation path from the root servers down to the target domain name.
