@@ -78,7 +78,7 @@
 		"build:cjs-umd": "rollup -c && terser dist/umd/bundle.js -o dist/umd/bundle.min.js --source-map 'content=dist/umd/bundle.js.map,url=bundle.min.js.map'",
 		"lint": "eslint --cache .",
 		"lint:fix": "eslint --cache --fix .",
-		"openapi:generate": "openapi-ts && prettier --config openapi-ts.prettier.config.js --write src/openapi-ts && (eslint --no-ignore --fix src/openapi-ts > /dev/null || exit 0)",
+		"openapi:generate": "openapi-ts && node scripts/generate-options-schemas.js && prettier --config openapi-ts.prettier.config.js --write src/openapi-ts && (eslint --no-ignore --fix src/openapi-ts > /dev/null || exit 0)",
 		"prepare": "husky || echo 'Failed to install husky'",
 		"test:dist": "node test/dist.js",
 		"test:e2e": "TS_NODE_TRANSPILE_ONLY=true mocha --config .mocharc.e2e.cjs",

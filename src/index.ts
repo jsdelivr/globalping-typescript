@@ -22,6 +22,15 @@ export {
 	FailureSource,
 } from './openapi-ts/types.gen.js';
 
+// Export the schemas of the measurement options.
+export {
+	PingOptionsSchema,
+	TracerouteOptionsSchema,
+	DnsOptionsSchema,
+	MtrOptionsSchema,
+	HttpOptionsSchema,
+} from './openapi-ts/options-schemas.gen.js';
+
 // Export the relevant custom types.
 export type {
 	PingMeasurementRequest,

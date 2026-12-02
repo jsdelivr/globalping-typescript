@@ -195,12 +195,18 @@ export type HttpRequestMethod = (typeof HttpRequestMethod)[keyof typeof HttpRequ
  */
 export type HttpMeasurementResolver = string;
 
+/**
+ * The protocol to use for the HTTP request.
+ */
 export const HttpProtocol = {
 	HTTP: 'HTTP',
 	HTTPS: 'HTTPS',
 	HTTP2: 'HTTP2',
 } as const;
 
+/**
+ * The protocol to use for the HTTP request.
+ */
 export type HttpProtocol = (typeof HttpProtocol)[keyof typeof HttpProtocol];
 
 /**
@@ -242,7 +248,7 @@ export type MeasurementHttpOptions = {
 	protocol?: HttpProtocol;
 
 	/**
-	 * The port number to use.
+	 * The port number to use. Defaults to `443` for `HTTPS` and `HTTP2`, `80` for `HTTP`.
 	 */
 	port?: number;
 	ipVersion?: IpVersion;
@@ -354,7 +360,7 @@ export type NetworkName = string;
 
 /**
  * An array of additional values to fine-tune probe selection:
- * - Probes hosted in [AWS](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/using-regions-availability-zones.html#concepts-available-regions) and [Google Cloud](https://cloud.google.com/compute/docs/regions-zones#available) are automatically assigned the service region code. For example: `aws-eu-west-1` and `gcp-us-south1`.
+ * - Probes hosted in [AWS](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/using-regions-availability-zones.html#concepts-available-regions), [Google Cloud](https://cloud.google.com/compute/docs/regions-zones#available), [Azure](https://learn.microsoft.com/en-us/azure/reliability/regions-list), and [Oracle Cloud](https://docs.oracle.com/en-us/iaas/Content/General/Concepts/regions.htm) are automatically assigned the service region code. For example: `aws-eu-west-1`, `gcp-us-south1`, `azure-polandcentral`, and `oci-us-ashburn-1`. They are also assigned the provider name: `aws`, `gcp`, `azure`, or `oci`.
  * - Probes are automatically assigned `datacenter-network` and `eyeball-network` tags to distinguish between datacenter and end-user locations.
  *
  */
@@ -427,7 +433,7 @@ export type MeasurementRequest = MeasurementOptionsConditions & {
 	limit?: MeasurementLimit;
 
 	/**
-	 * The probe-side wall-clock timeout for each test, in seconds. If omitted, the value is calculated based on the provided measurement options and can be up to 20 seconds.
+	 * The probe-side wall-clock timeout for each test, in seconds. If omitted, the value is calculated based on the provided measurement options and can be up to 30 seconds.
 	 * In all cases, callers should allow at least 10 additional seconds for probe-to-API communication and API measurement finalization before triggering a client-side timeout.
 	 *
 	 */
@@ -636,6 +642,8 @@ export type DnsTestAnswer = {
 };
 
 export type DnsTestHopResult = {
+	statusCode: DnsStatusCode;
+	statusCodeName: DnsStatusCodeName;
 
 	/**
 	 * The hostname or IP of the resolver that answered the query.
@@ -666,10 +674,7 @@ export type DnsTestHopResult = {
  *
  * Represents a `finished` DNS test with `trace` disabled.
  */
-export type FinishedSimpleDnsTestResult = BaseFinishedTestResult & {
-	statusCode: DnsStatusCode;
-	statusCodeName: DnsStatusCodeName;
-} & DnsTestHopResult;
+export type FinishedSimpleDnsTestResult = BaseFinishedTestResult & DnsTestHopResult;
 
 /**
  * FinishedTraceDnsTestResult
@@ -758,19 +763,31 @@ export type HttpStatusCode = number;
  */
 export type HttpStatusCodeName = string;
 
-export type NullableInteger = number | null;
+/**
+ * The total HTTP request time.
+ */
+export type TimingHttpTotal = number;
 
-export type TimingHttpTotalNullable = NullableInteger & unknown;
+export type NullableInteger = number | null;
 
 export type TimingHttpDnsNullable = NullableInteger & unknown;
 
-export type TimingHttpTcpNullable = NullableInteger & unknown;
+/**
+ * The time from performing the DNS lookup to establishing the TCP connection.
+ */
+export type TimingHttpTcp = number;
 
 export type TimingHttpTlsNullable = NullableInteger & unknown;
 
-export type TimingHttpFirstByteNullable = NullableInteger & unknown;
+/**
+ * The time from establishing the TCP/TLS connection to the first response byte.
+ */
+export type TimingHttpFirstByte = number;
 
-export type TimingHttpDownloadNullable = NullableInteger & unknown;
+/**
+ * The time from the first response byte to downloading the entire response.
+ */
+export type TimingHttpDownload = number;
 
 /**
  * Information about the certificate subject.
@@ -930,12 +947,12 @@ export type FinishedHttpTestResult = BaseFinishedTestResult & {
 	 *
 	 */
 	timings: {
-		total: TimingHttpTotalNullable;
+		total: TimingHttpTotal;
 		dns: TimingHttpDnsNullable;
-		tcp: TimingHttpTcpNullable;
+		tcp: TimingHttpTcp;
 		tls: TimingHttpTlsNullable;
-		firstByte: TimingHttpFirstByteNullable;
-		download: TimingHttpDownloadNullable;
+		firstByte: TimingHttpFirstByte;
+		download: TimingHttpDownload;
 	};
 
 	/**
@@ -1228,6 +1245,24 @@ export type CreateMeasurementErrors = {
 			params?: {
 				[key: string]: string;
 			};
+		};
+		links?: {
+
+			/**
+			 * A link to documentation for the relevant endpoint.
+			 */
+			documentation?: string;
+		};
+	};
+
+	/**
+	 * If you are not allowed to perform the request, the API returns status `403 Forbidden` and a body containing more information about the error.
+	 *
+	 */
+	403: {
+		error: {
+			type: string;
+			message: string;
 		};
 		links?: {
 
