@@ -1228,7 +1228,7 @@ export const TlsCertificateIssuerSchema = {
 
 export const TlsKeyTypeSchema = {
 	type: [ 'string', 'null' ],
-	enum: [ 'RSA', 'EC', 'null' ],
+	enum: [ 'RSA', 'EC', null ],
 	description: 'The type of the used key, or `null` for unrecognized types.',
 } as const;
 

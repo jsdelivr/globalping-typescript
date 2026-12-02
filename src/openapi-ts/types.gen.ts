@@ -832,7 +832,7 @@ export type TlsCertificateIssuer = {
 export const TlsKeyType = {
 	RSA: 'RSA',
 	EC: 'EC',
-	NULL: 'null',
+	NULL: null,
 } as const;
 
 /**
