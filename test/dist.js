@@ -18,23 +18,25 @@ describe('dist', () => {
 
 	describe('esm', () => {
 		it('loads and works', async () => {
-			const { default: GP, Globalping, ApiError } = await import('globalping');
+			const { default: GP, Globalping, ApiError, MeasurementPingOptionsSchema } = await import('globalping');
 			const globalping = new Globalping();
 
 			assert.ok(GP);
 			assert.ok(ApiError);
 			assert.ok(globalping.createMeasurement);
+			assert.deepEqual(MeasurementPingOptionsSchema.properties.protocol.enum, [ 'ICMP', 'TCP' ]);
 		});
 	});
 
 	describe('cjs', () => {
 		it('loads and works', async () => {
-			const { default: GP, Globalping, ApiError } = require('globalping');
+			const { default: GP, Globalping, ApiError, MeasurementPingOptionsSchema } = require('globalping');
 			const globalping = new Globalping();
 
 			assert.ok(GP);
 			assert.ok(ApiError);
 			assert.ok(globalping.createMeasurement);
+			assert.deepEqual(MeasurementPingOptionsSchema.properties.protocol.enum, [ 'ICMP', 'TCP' ]);
 		});
 	});
 });

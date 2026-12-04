@@ -16,5 +16,8 @@ export default defineConfig({
 			enums: 'javascript',
 			exportInlineEnums: true,
 		},
+		{
+			name: '@hey-api/schemas',
+		},
 	],
 });
