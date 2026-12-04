@@ -791,83 +791,108 @@ const FinishedHttpTestResultSchema = {
 const MeasurementResultsConditionsSchema = {
 	allOf: [
 		{
-			if: {
-				type: 'object',
-				properties: {
-					type: { const: 'ping' },
-					results: {
-						type: 'array',
-						items: { type: 'object', properties: { result: { type: 'object', properties: { status: { const: 'finished' } } } } },
-					},
-				},
-			},
+			if: { type: 'object', properties: { type: { const: 'ping' } } },
 			then: {
 				type: 'object',
-				properties: { results: { type: 'array', items: { type: 'object', properties: { result: FinishedPingTestResultSchema } } } },
+				properties: {
+					results: {
+						type: 'array',
+						items: {
+							type: 'object',
+							properties: {
+								result: {
+									type: 'object',
+									if: { required: [ 'status' ], properties: { status: { const: 'finished' } } },
+									then: FinishedPingTestResultSchema,
+								},
+							},
+						},
+					},
+				},
 			},
 		},
 		{
-			if: {
-				type: 'object',
-				properties: {
-					type: { const: 'traceroute' },
-					results: {
-						type: 'array',
-						items: { type: 'object', properties: { result: { type: 'object', properties: { status: { const: 'finished' } } } } },
-					},
-				},
-			},
+			if: { type: 'object', properties: { type: { const: 'traceroute' } } },
 			then: {
 				type: 'object',
-				properties: { results: { type: 'array', items: { type: 'object', properties: { result: FinishedTracerouteTestResultSchema } } } },
+				properties: {
+					results: {
+						type: 'array',
+						items: {
+							type: 'object',
+							properties: {
+								result: {
+									type: 'object',
+									if: { required: [ 'status' ], properties: { status: { const: 'finished' } } },
+									then: FinishedTracerouteTestResultSchema,
+								},
+							},
+						},
+					},
+				},
 			},
 		},
 		{
-			if: {
-				type: 'object',
-				properties: {
-					type: { const: 'dns' },
-					results: {
-						type: 'array',
-						items: { type: 'object', properties: { result: { type: 'object', properties: { status: { const: 'finished' } } } } },
-					},
-				},
-			},
+			if: { type: 'object', properties: { type: { const: 'dns' } } },
 			then: {
 				type: 'object',
-				properties: { results: { type: 'array', items: { type: 'object', properties: { result: FinishedDnsTestResultSchema } } } },
+				properties: {
+					results: {
+						type: 'array',
+						items: {
+							type: 'object',
+							properties: {
+								result: {
+									type: 'object',
+									if: { required: [ 'status' ], properties: { status: { const: 'finished' } } },
+									then: FinishedDnsTestResultSchema,
+								},
+							},
+						},
+					},
+				},
 			},
 		},
 		{
-			if: {
-				type: 'object',
-				properties: {
-					type: { const: 'mtr' },
-					results: {
-						type: 'array',
-						items: { type: 'object', properties: { result: { type: 'object', properties: { status: { const: 'finished' } } } } },
-					},
-				},
-			},
+			if: { type: 'object', properties: { type: { const: 'mtr' } } },
 			then: {
 				type: 'object',
-				properties: { results: { type: 'array', items: { type: 'object', properties: { result: FinishedMtrTestResultSchema } } } },
+				properties: {
+					results: {
+						type: 'array',
+						items: {
+							type: 'object',
+							properties: {
+								result: {
+									type: 'object',
+									if: { required: [ 'status' ], properties: { status: { const: 'finished' } } },
+									then: FinishedMtrTestResultSchema,
+								},
+							},
+						},
+					},
+				},
 			},
 		},
 		{
-			if: {
-				type: 'object',
-				properties: {
-					type: { const: 'http' },
-					results: {
-						type: 'array',
-						items: { type: 'object', properties: { result: { type: 'object', properties: { status: { const: 'finished' } } } } },
-					},
-				},
-			},
+			if: { type: 'object', properties: { type: { const: 'http' } } },
 			then: {
 				type: 'object',
-				properties: { results: { type: 'array', items: { type: 'object', properties: { result: FinishedHttpTestResultSchema } } } },
+				properties: {
+					results: {
+						type: 'array',
+						items: {
+							type: 'object',
+							properties: {
+								result: {
+									type: 'object',
+									if: { required: [ 'status' ], properties: { status: { const: 'finished' } } },
+									then: FinishedHttpTestResultSchema,
+								},
+							},
+						},
+					},
+				},
 			},
 		},
 	],
