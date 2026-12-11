@@ -4,14 +4,14 @@ const releaseNoteTypes = [
 	{ type: 'fix', section: 'Bug Fixes' },
 	{ type: 'perf', section: 'Performance Improvements' },
 	{ type: 'revert', section: 'Reverts' },
-	{ type: 'docs', section: 'Documentation', hidden: true },
-	{ type: 'style', section: 'Styles', hidden: true },
-	{ type: 'chore', section: 'Miscellaneous Chores', hidden: true },
-	{ type: 'refactor', section: 'Code Refactoring', hidden: true },
-	{ type: 'test', section: 'Tests', hidden: true },
-	{ type: 'build', section: 'Build System', hidden: true },
-	{ type: 'ci', section: 'Continuous Integration', hidden: true },
-	{ type: 'misc', section: 'Miscellaneous', hidden: true },
+	{ type: 'chore', section: 'Maintenance' },
+	{ type: 'docs', section: 'Documentation', effect: 'hidden' },
+	{ type: 'style', section: 'Styles', effect: 'hidden' },
+	{ type: 'refactor', section: 'Code Refactoring', effect: 'hidden' },
+	{ type: 'test', section: 'Tests', effect: 'hidden' },
+	{ type: 'build', section: 'Build System', effect: 'hidden' },
+	{ type: 'ci', section: 'Continuous Integration', effect: 'hidden' },
+	{ type: 'misc', section: 'Miscellaneous', effect: 'hidden' },
 ];
 
 export default {
@@ -19,7 +19,13 @@ export default {
 	repositoryUrl: 'git@github.com:jsdelivr/globalping-typescript.git',
 	plugins: [
 		[ '@semantic-release/commit-analyzer', {
+			preset: 'conventionalcommits',
+			parserOpts: {
+				revertPattern: /^(?:Revert|revert:)\s"?([\s\S]+?)"?\s*This reverts commit (\w{7,40})\b/i,
+			},
 			releaseRules: [
+				{ breaking: true, release: 'major' },
+				{ type: 'chore', release: 'patch' },
 				{ type: 'misc', release: 'patch' },
 			],
 		}],
