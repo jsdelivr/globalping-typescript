@@ -21,6 +21,152 @@ describe('Globalping', () => {
 		fetchMock.unmockGlobal();
 	});
 
+	describe('API warnings', () => {
+		const Deprecation = '@1672531200';
+		const Sunset = 'Mon, 01 Feb 2027 00:00:00 GMT';
+		const Link = '<https://globalping.io/guide>; rel="deprecation"';
+		const deprecated = 'This request uses deprecated functionality';
+		const sunset = 'may become unavailable on February 1, 2027.';
+		const details = ' See https://globalping.io/guide';
+
+		for (const [ headers, message ] of [
+			[{}, null ],
+			[{ Link }, null ],
+			[{ Deprecation }, `${deprecated}.` ],
+			[{ Deprecation, Link }, `${deprecated}.${details}` ],
+			[{ Sunset }, `Functionality used by this request ${sunset}` ],
+			[{ Sunset, Link }, `Functionality used by this request ${sunset}${details}` ],
+			[{ Deprecation, Sunset }, `${deprecated} that ${sunset}` ],
+			[{ Deprecation, Sunset, Link }, `${deprecated} that ${sunset}${details}` ],
+			[{ Deprecation: 'true', Sunset: 'invalid', Link }, null ],
+			[{ Deprecation, Sunset: 'invalid' }, `${deprecated}.` ],
+			[{ Deprecation: '@4102444800', Sunset: 'Invalid Date' }, 'This request uses functionality that will be deprecated on January 1, 2100.' ],
+			[{ Deprecation, Link: `${Link}, <https://globalping.io/new>; rel=successor-version` }, `${deprecated}. Use https://globalping.io/new instead.${details}` ],
+			[{ Deprecation, Link: '<https://globalping.io/new>; rel=successor-version' }, `${deprecated}. Use https://globalping.io/new instead.` ],
+			[{ Deprecation, Link: `<https://globalping.io/new>; rel=successor-version, ${Link}` }, `${deprecated}.${details}` ],
+			[{ Deprecation, Link: `${Link}; REL=next` }, `${deprecated}.${details}` ],
+			[{ Deprecation, Link: `${Link}; title="First"; TITLE="Second"` }, `First.${details}` ],
+			[{ Deprecation, Link: '<https://example.com/spec>; rel=service-doc; x.note="text; rel=deprecation; more"' }, `${deprecated}.` ],
+			[{ Deprecation, Link: `${Link}; x.note="text; title=Wrong; more"` }, `${deprecated}.${details}` ],
+		] as const) {
+			it(`handles ${JSON.stringify(headers)}`, async () => {
+				const warnings: string[] = [];
+				const client = new Globalping({ onWarning: message => warnings.push(message) });
+				fetchMock.post('/v1/measurements', { status: 202, headers, body: { id: '123', probesCount: 1 } });
+
+				const result = await client.createMeasurement({ type: 'ping', target: 'example.com' });
+				assert.isTrue(result.ok);
+				assert.deepEqual(warnings, message ? [ `[Globalping] [POST /v1/measurements] ${message}` ] : []);
+			});
+		}
+
+		it('deduplicates across measurement IDs per client and reports changes to the title or deadline', async () => {
+			const warnings: string[] = [];
+			const onWarning = (message: string) => warnings.push(message);
+			const client = new Globalping({ onWarning });
+			const link = (title: string) => `<https://example.com>; rel="service-desc", <https://globalping.io/guide>; title="${title}"; rel="deprecation"; type="text/html"`;
+
+			for (const [ id, title, deadline ] of [
+				[ '1', 'Sign in, please', Sunset ],
+				[ '2', 'Sign in, please', Sunset ],
+				[ '3', 'Use a token.', Sunset ],
+				[ '4', 'Use a token.', 'Mon, 01 Mar 2027 00:00:00 GMT' ],
+			] as const) {
+				fetchMock.get(`/v1/measurements/${id}`, { headers: { Deprecation, Sunset: deadline, Link: link(title) }, body: { id } });
+				await client.getMeasurement(id);
+			}
+
+			await new Globalping({ onWarning }).getMeasurement('1');
+
+			const prefix = '[Globalping] [GET /v1/measurements/{id}]';
+			assert.deepEqual(warnings, [
+				`${prefix} Sign in, please. Sunset: February 1, 2027.${details}`,
+				`${prefix} Use a token. Sunset: February 1, 2027.${details}`,
+				`${prefix} Use a token. Sunset: March 1, 2027.${details}`,
+				`${prefix} Sign in, please. Sunset: February 1, 2027.${details}`,
+			]);
+		});
+
+		it('reports distinct titles from the same response and ignores unrelated links', async () => {
+			const warnings: string[] = [];
+			const client = new Globalping({ onWarning: message => warnings.push(message) });
+			const links = `${Link}; title="First", ${Link}; title="Second", <https://example.com>; rel="service-doc"`;
+			fetchMock.get('/v1/probes', { headers: { Deprecation, Link: links }, body: [] });
+
+			await client.listProbes();
+			assert.deepEqual(warnings, [ `[Globalping] [GET /v1/probes] First.${details}`, `[Globalping] [GET /v1/probes] Second.${details}` ]);
+		});
+
+		it('groups successors with the preceding deprecation and only repeats the changed warning', async () => {
+			const warnings: string[] = [];
+			const client = new Globalping({ onWarning: message => warnings.push(message) });
+			const first = `${Link}; title="First"`;
+			const second = '<https://globalping.io/other>; rel="deprecation"; title="Second"';
+			const a = '<https://example.com/a>; rel="successor-version"';
+			const b = '<https://example.com/b>; rel="successor-version"';
+			const c = '<https://example.com/c>; rel="successor-version"';
+
+			for (const successors of [ [ b, a, b ], [ a, b ], [ b, b ], [] ]) {
+				const headers = { Deprecation, Link: [ first, ...successors, second, c ].join(', ') };
+				fetchMock.getOnce('/v1/probes', { headers, body: [] });
+				await client.listProbes();
+			}
+
+			const prefix = '[Globalping] [GET /v1/probes]';
+			const alternatives = 'Use one of the following instead: https://example.com/b, https://example.com/a.';
+			assert.deepEqual(warnings, [
+				`${prefix} First. ${alternatives}${details}`,
+				`${prefix} Second. Use https://example.com/c instead. See https://globalping.io/other`,
+				`${prefix} First. Use https://example.com/b instead.${details}`,
+				`${prefix} First.${details}`,
+			]);
+		});
+
+		it('warns by default and allows disabling warnings', async () => {
+			const warnings: string[] = [];
+			const client = new Globalping();
+			const warn = console.warn;
+			console.warn = message => warnings.push(message);
+
+			try {
+				fetchMock.get('/v1/probes', { headers: { Deprecation }, body: [] });
+				fetchMock.get('/v1/limits', { headers: { Deprecation }, body: {} });
+				await client.listProbes();
+				await client.getLimits();
+				await new Globalping({ onWarning: false }).listProbes();
+				assert.deepEqual(warnings, [ `[Globalping] [GET /v1/probes] ${deprecated}.`, `[Globalping] [GET /v1/limits] ${deprecated}.` ]);
+			} finally {
+				console.warn = warn;
+			}
+		});
+
+		it('isolates warning handler failures and preserves API errors', async () => {
+			const rejections: unknown[] = [];
+			const onRejection = (error: unknown) => rejections.push(error);
+			let called = false;
+			const client = new Globalping({
+				onWarning: () => {
+					called = true;
+					throw new Error('Logger failed');
+				},
+			});
+
+			fetchMock.get('/v1/measurements/123', { status: 404, headers: { Deprecation }, body: { error: { type: 'not_found' } } });
+			process.on('unhandledRejection', onRejection);
+
+			try {
+				const result = await client.getMeasurement('123');
+				await new Promise(resolve => setImmediate(resolve));
+				assert.isTrue(called);
+				assert.isFalse(result.ok);
+				assert.equal(result.response.status, 404);
+				assert.isEmpty(rejections);
+			} finally {
+				process.off('unhandledRejection', onRejection);
+			}
+		});
+	});
+
 	describe('throwApiErrors: false', () => {
 		const globalping = new Globalping({ throwApiErrors: false });
 
