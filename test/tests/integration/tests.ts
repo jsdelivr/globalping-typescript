@@ -46,7 +46,13 @@ describe('Globalping', () => {
 			[{ Deprecation, Sunset, Link }, `${deprecated} that ${sunset}${details}` ],
 			[{ Deprecation: 'true', Sunset: 'invalid', Link }, null ],
 			[{ Deprecation, Sunset: 'invalid' }, `${deprecated}.` ],
+			[{ Sunset: 'Monday, 01-Feb-27 00:00:00 GMT' }, null ],
+			[{ Sunset: 'Mon Feb  1 00:00:00 2027' }, null ],
 			[{ Deprecation: '@4102444800', Sunset: 'Invalid Date' }, 'This request uses functionality that will be deprecated on January 1, 2100.' ],
+			[
+				{ Deprecation: '@4102444800', Sunset: 'Sat, 01 Jan 2101 00:00:00 GMT' },
+				'This request uses functionality that will be deprecated on January 1, 2100 and may become unavailable on January 1, 2101.',
+			],
 			[{ Deprecation, Link: `${Link}, <https://globalping.io/new>; rel=successor-version` }, `${deprecated}. Use https://globalping.io/new instead.${details}` ],
 			[{ Deprecation, Link: '<https://globalping.io/new>; rel=successor-version' }, `${deprecated}. Use https://globalping.io/new instead.` ],
 			[{ Deprecation, Link: `<https://globalping.io/new>; rel=successor-version, ${Link}` }, `${deprecated}.${details}` ],
@@ -146,31 +152,39 @@ describe('Globalping', () => {
 			}
 		});
 
-		it('isolates warning handler failures and preserves API errors', async () => {
-			const rejections: unknown[] = [];
-			const onRejection = (error: unknown) => rejections.push(error);
-			let called = false;
-			const client = new Globalping({
-				onWarning: () => {
-					called = true;
-					throw new Error('Logger failed');
-				},
+		for (const asyncFailure of [ false, true ]) {
+			it(`preserves API errors when the warning handler ${asyncFailure ? 'rejects' : 'throws'}`, async () => {
+				const rejections: unknown[] = [];
+				const onRejection = (error: unknown) => rejections.push(error);
+				let called = false;
+				const client = new Globalping({
+					onWarning: () => {
+						called = true;
+						const error = new Error('Logger failed');
+
+						if (asyncFailure) {
+							return Promise.reject(error);
+						}
+
+						throw error;
+					},
+				});
+
+				fetchMock.get('/v1/measurements/123', { status: 404, headers: { Deprecation }, body: { error: { type: 'not_found' } } });
+				process.on('unhandledRejection', onRejection);
+
+				try {
+					const result = await client.getMeasurement('123');
+					await new Promise(resolve => setImmediate(resolve));
+					assert.isTrue(called);
+					assert.isFalse(result.ok);
+					assert.equal(result.response.status, 404);
+					assert.isEmpty(rejections);
+				} finally {
+					process.off('unhandledRejection', onRejection);
+				}
 			});
-
-			fetchMock.get('/v1/measurements/123', { status: 404, headers: { Deprecation }, body: { error: { type: 'not_found' } } });
-			process.on('unhandledRejection', onRejection);
-
-			try {
-				const result = await client.getMeasurement('123');
-				await new Promise(resolve => setImmediate(resolve));
-				assert.isTrue(called);
-				assert.isFalse(result.ok);
-				assert.equal(result.response.status, 404);
-				assert.isEmpty(rejections);
-			} finally {
-				process.off('unhandledRejection', onRejection);
-			}
-		});
+		}
 	});
 
 	describe('throwApiErrors: false', () => {
