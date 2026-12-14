@@ -5,7 +5,7 @@ type Link = {
 };
 
 export const parseDeprecationHeader = (header: string | null) => {
-	const timestamp = header?.match(/^@(-?\d{1,15})$/)?.[1];
+	const timestamp = header?.match(/^@(-?\d{1,15})(?:;|$)/)?.[1];
 
 	if (!timestamp) {
 		return null;

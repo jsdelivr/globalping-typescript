@@ -25,6 +25,7 @@ describe('Globalping', () => {
 		const Deprecation = '@1672531200';
 		const Sunset = 'Mon, 01 Feb 2027 00:00:00 GMT';
 		const Link = '<https://globalping.io/guide>; rel="deprecation"';
+		const sunsetLink = '<https://globalping.io/guide>; rel="sunset"';
 		const deprecated = 'This request uses deprecated functionality';
 		const sunset = 'may become unavailable on February 1, 2027.';
 		const details = ' See https://globalping.io/guide';
@@ -32,10 +33,15 @@ describe('Globalping', () => {
 		for (const [ headers, message ] of [
 			[{}, null ],
 			[{ Link }, null ],
+			[{ Link: sunsetLink }, null ],
 			[{ Deprecation }, `${deprecated}.` ],
+			[{ Deprecation: `${Deprecation}; reason="migration"` }, `${deprecated}.` ],
+			[{ Deprecation: `${Deprecation}abc` }, null ],
 			[{ Deprecation, Link }, `${deprecated}.${details}` ],
+			[{ Deprecation, Link: sunsetLink }, `${deprecated}.${details}` ],
 			[{ Sunset }, `Functionality used by this request ${sunset}` ],
 			[{ Sunset, Link }, `Functionality used by this request ${sunset}${details}` ],
+			[{ Sunset, Link: sunsetLink }, `Functionality used by this request ${sunset}${details}` ],
 			[{ Deprecation, Sunset }, `${deprecated} that ${sunset}` ],
 			[{ Deprecation, Sunset, Link }, `${deprecated} that ${sunset}${details}` ],
 			[{ Deprecation: 'true', Sunset: 'invalid', Link }, null ],
@@ -97,11 +103,11 @@ describe('Globalping', () => {
 			assert.deepEqual(warnings, [ `[Globalping] [GET /v1/probes] First.${details}`, `[Globalping] [GET /v1/probes] Second.${details}` ]);
 		});
 
-		it('groups successors with the preceding deprecation and only repeats the changed warning', async () => {
+		it('groups successors with the preceding deprecation or sunset link and only repeats the changed warning', async () => {
 			const warnings: string[] = [];
 			const client = new Globalping({ onWarning: message => warnings.push(message) });
 			const first = `${Link}; title="First"`;
-			const second = '<https://globalping.io/other>; rel="deprecation"; title="Second"';
+			const second = '<https://globalping.io/other>; rel="sunset"; title="Second"';
 			const a = '<https://example.com/a>; rel="successor-version"';
 			const b = '<https://example.com/b>; rel="successor-version"';
 			const c = '<https://example.com/c>; rel="successor-version"';

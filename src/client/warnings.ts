@@ -8,9 +8,9 @@ const groupWarningLinks = (header: string) => {
 	let documentationUrl = '';
 	let title = '';
 
-	// Globalping lists each deprecation's successors after it, up to the next deprecation.
+	// Each deprecation or sunset link starts a group with the successors that follow it.
 	for (const { url, relations, attributes } of parseLinkHeader(header)) {
-		if (relations.includes('deprecation')) {
+		if (relations.includes('deprecation') || relations.includes('sunset')) {
 			// Finish the previous group before starting a new one.
 			if (documentationUrl) {
 				groups.push({ documentationUrl, title, successorUrls: [ ...successorUrls ] });
@@ -26,7 +26,7 @@ const groupWarningLinks = (header: string) => {
 		}
 	}
 
-	// Finish the last group, or create a generic warning if there's no deprecation link.
+	// Finish the last group, or create a generic warning if there's no documentation link.
 	groups.push({ documentationUrl, title, successorUrls: [ ...successorUrls ] });
 	return groups;
 };
