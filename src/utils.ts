@@ -24,11 +24,19 @@ export const parseSunsetHeader = (header: string | null) => {
 	return !Number.isNaN(date.getTime()) && date.toUTCString() === header ? date : null;
 };
 
-export const parseLinkHeader = (header: string) => {
+export const parseLinkHeader = (header: string, baseUrl: string) => {
 	const links: Link[] = [];
 
 	// Commas can also appear inside a URI or a quoted link parameter.
-	for (const [ , url, params ] of header.matchAll(/<([^<>]+)>((?:[^",<]|"(?:[^"\\]|\\.)*")*)/g)) {
+	for (const [ , target, params ] of header.matchAll(/<([^<>]+)>((?:[^",<]|"(?:[^"\\]|\\.)*")*)/g)) {
+		let url = '';
+
+		try {
+			url = new URL(target!, baseUrl).href;
+		} catch {
+			// Keep the link's relations and title so it still starts its own warning group.
+		}
+
 		const attributes = new Map<string, string>();
 
 		// Match every HTTP token name (RFC 9110 §5.6.2) so quoted extension values stay intact.
@@ -42,7 +50,7 @@ export const parseLinkHeader = (header: string) => {
 		}
 
 		const relations = attributes.get('rel')?.toLowerCase().split(/\s+/) ?? [];
-		links.push({ url: url!, relations, attributes });
+		links.push({ url, relations, attributes });
 	}
 
 	return links;

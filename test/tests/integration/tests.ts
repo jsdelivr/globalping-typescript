@@ -55,6 +55,7 @@ describe('Globalping', () => {
 			],
 			[{ Deprecation, Link: `${Link}, <https://globalping.io/new>; rel=successor-version` }, `${deprecated}. Use https://globalping.io/new instead.${details}` ],
 			[{ Deprecation, Link: '<https://globalping.io/new>; rel=successor-version' }, `${deprecated}. Use https://globalping.io/new instead.` ],
+			[{ Deprecation, Link: '<guide>; rel=deprecation, <https://[>; rel=successor-version' }, `${deprecated}. See https://api.globalping.io/v1/guide` ],
 			[{ Deprecation, Link: `<https://globalping.io/new>; rel=successor-version, ${Link}` }, `${deprecated}.${details}` ],
 			[{ Deprecation, Link: `${Link}; REL=next` }, `${deprecated}.${details}` ],
 			[{ Deprecation, Link: `${Link}; title="First"; TITLE="Second"` }, `First.${details}` ],
@@ -71,6 +72,33 @@ describe('Globalping', () => {
 				assert.deepEqual(warnings, message ? [ `[Globalping] [POST /v1/measurements] ${message}` ] : []);
 			});
 		}
+
+		it('resolves warning links against the final response URL after a redirect', async () => {
+			const warnings: string[] = [];
+			const client = new Globalping({ onWarning: message => warnings.push(message) });
+			const links = '<../guide>; rel=sunset, </v3/probes>; rel=successor-version, <https://example.com/v3/probes>; rel=successor-version';
+			fetchMock.get('/v1/probes', { redirectUrl: 'https://example.com/v2/probes', headers: { Sunset, Link: links }, body: [] });
+
+			await client.listProbes();
+
+			assert.deepEqual(warnings, [
+				`[Globalping] [GET /v1/probes] Functionality used by this request ${sunset} Use https://example.com/v3/probes instead. See https://example.com/guide`,
+			]);
+		});
+
+		it('keeps separate warnings when a documentation URL is invalid', async () => {
+			const warnings: string[] = [];
+			const client = new Globalping({ onWarning: message => warnings.push(message) });
+			const links = `<https://[>; rel=deprecation; title="First", </new>; rel=successor-version, ${Link}; title="Second"`;
+			fetchMock.get('/v1/probes', { headers: { Deprecation, Link: links }, body: [] });
+
+			await client.listProbes();
+
+			assert.deepEqual(warnings, [
+				'[Globalping] [GET /v1/probes] First. Use https://api.globalping.io/new instead.',
+				`[Globalping] [GET /v1/probes] Second.${details}`,
+			]);
+		});
 
 		it('deduplicates across measurement IDs per client and reports changes to the title or deadline', async () => {
 			const warnings: string[] = [];

@@ -67,7 +67,7 @@ export class Globalping<ThrowApiErrors extends boolean = false> {
 			const warn = createWarningHandler(onWarning);
 
 			this.client.interceptors.response.use((response, request, options) => {
-				warn(response.headers, `${request.method} ${options.url}`);
+				warn(response.headers, `${request.method} ${options.url}`, response.url || request.url);
 				return response;
 			});
 		}

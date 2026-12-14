@@ -2,17 +2,17 @@ import { parseDeprecationHeader, parseLinkHeader, parseSunsetHeader } from '../u
 
 const formatDate = (date: Date) => date.toLocaleDateString('en-US', { dateStyle: 'long', timeZone: 'UTC' });
 
-const groupWarningLinks = (header: string) => {
+const groupWarningLinks = (header: string, baseUrl: string) => {
 	const groups = [];
 	const successorUrls = new Set<string>();
-	let documentationUrl = '';
+	let documentationUrl: string | undefined;
 	let title = '';
 
 	// Each deprecation or sunset link starts a group with the successors that follow it.
-	for (const { url, relations, attributes } of parseLinkHeader(header)) {
+	for (const { url, relations, attributes } of parseLinkHeader(header, baseUrl)) {
 		if (relations.includes('deprecation') || relations.includes('sunset')) {
 			// Finish the previous group before starting a new one.
-			if (documentationUrl) {
+			if (documentationUrl !== undefined) {
 				groups.push({ documentationUrl, title, successorUrls: [ ...successorUrls ] });
 			}
 
@@ -21,13 +21,13 @@ const groupWarningLinks = (header: string) => {
 			title = attributes.get('title')?.trim() ?? '';
 		}
 
-		if (relations.includes('successor-version')) {
+		if (url && relations.includes('successor-version')) {
 			successorUrls.add(url);
 		}
 	}
 
 	// Finish the last group, or create a generic warning if there's no documentation link.
-	groups.push({ documentationUrl, title, successorUrls: [ ...successorUrls ] });
+	groups.push({ documentationUrl: documentationUrl ?? '', title, successorUrls: [ ...successorUrls ] });
 	return groups;
 };
 
@@ -52,7 +52,7 @@ const formatWarning = (title: string, deprecationDate: Date | null, sunsetDate: 
 export const createWarningHandler = (onWarning: (message: string) => void) => {
 	const seenWarnings = new Set<string>();
 
-	return (headers: Headers, operation: string) => {
+	return (headers: Headers, operation: string, baseUrl: string) => {
 		const deprecationDate = parseDeprecationHeader(headers.get('Deprecation'));
 		const sunsetDate = parseSunsetHeader(headers.get('Sunset'));
 
@@ -60,7 +60,7 @@ export const createWarningHandler = (onWarning: (message: string) => void) => {
 			return;
 		}
 
-		for (const { documentationUrl, title, successorUrls } of groupWarningLinks(headers.get('Link') ?? '')) {
+		for (const { documentationUrl, title, successorUrls } of groupWarningLinks(headers.get('Link') ?? '', baseUrl)) {
 			const warningKey = JSON.stringify([
 				operation, deprecationDate, sunsetDate, documentationUrl, title, [ ...successorUrls ].sort(),
 			]);
