@@ -23,11 +23,13 @@ describe('Globalping', () => {
 
 	describe('API warnings', () => {
 		const Deprecation = '@1672531200';
-		const Sunset = 'Mon, 01 Feb 2027 00:00:00 GMT';
+		const Sunset = 'Tue, 01 Feb 2101 00:00:00 GMT';
+		const pastSunset = 'Sat, 01 Feb 2025 00:00:00 GMT';
 		const Link = '<https://globalping.io/guide>; rel="deprecation"';
 		const sunsetLink = '<https://globalping.io/guide>; rel="sunset"';
 		const deprecated = 'This request uses deprecated functionality';
-		const sunset = 'may become unavailable on February 1, 2027.';
+		const sunset = 'may become unavailable on February 1, 2101.';
+		const pastSunsetNotice = 'may become unavailable at any time. Sunset: February 1, 2025.';
 		const details = ' See https://globalping.io/guide';
 
 		for (const [ headers, message ] of [
@@ -44,6 +46,8 @@ describe('Globalping', () => {
 			[{ Sunset, Link: sunsetLink }, `Functionality used by this request ${sunset}${details}` ],
 			[{ Deprecation, Sunset }, `${deprecated} that ${sunset}` ],
 			[{ Deprecation, Sunset, Link }, `${deprecated} that ${sunset}${details}` ],
+			[{ Sunset: pastSunset }, `Functionality used by this request ${pastSunsetNotice}` ],
+			[{ Deprecation, Sunset: pastSunset, Link }, `${deprecated} that ${pastSunsetNotice}${details}` ],
 			[{ Deprecation: 'true', Sunset: 'invalid', Link }, null ],
 			[{ Deprecation, Sunset: 'invalid' }, `${deprecated}.` ],
 			[{ Sunset: 'Monday, 01-Feb-27 00:00:00 GMT' }, null ],
@@ -107,9 +111,9 @@ describe('Globalping', () => {
 			const link = (title: string) => `<https://example.com>; rel="service-desc", <https://globalping.io/guide>; title="${title}"; rel="deprecation"; type="text/html"`;
 
 			for (const [ id, title, deadline ] of [
-				[ '1', 'Sign in, please', Sunset ],
-				[ '2', 'Sign in, please', Sunset ],
-				[ '3', 'Use a token.', Sunset ],
+				[ '1', 'Sign in, please', pastSunset ],
+				[ '2', 'Sign in, please', pastSunset ],
+				[ '3', 'Use a token.', pastSunset ],
 				[ '4', 'Use a token.', 'Mon, 01 Mar 2027 00:00:00 GMT' ],
 			] as const) {
 				fetchMock.get(`/v1/measurements/${id}`, { headers: { Deprecation, Sunset: deadline, Link: link(title) }, body: { id } });
@@ -120,10 +124,10 @@ describe('Globalping', () => {
 
 			const prefix = '[Globalping] [GET /v1/measurements/{id}]';
 			assert.deepEqual(warnings, [
-				`${prefix} Sign in, please. Sunset: February 1, 2027.${details}`,
-				`${prefix} Use a token. Sunset: February 1, 2027.${details}`,
+				`${prefix} Sign in, please. Sunset: February 1, 2025.${details}`,
+				`${prefix} Use a token. Sunset: February 1, 2025.${details}`,
 				`${prefix} Use a token. Sunset: March 1, 2027.${details}`,
-				`${prefix} Sign in, please. Sunset: February 1, 2027.${details}`,
+				`${prefix} Sign in, please. Sunset: February 1, 2025.${details}`,
 			]);
 		});
 

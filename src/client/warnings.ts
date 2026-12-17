@@ -37,16 +37,25 @@ const formatWarning = (title: string, deprecationDate: Date | null, sunsetDate: 
 		return title + punctuation + (sunsetDate ? ` Sunset: ${formatDate(sunsetDate)}.` : '');
 	}
 
-	if (!deprecationDate) {
-		return `Functionality used by this request may become unavailable on ${formatDate(sunsetDate!)}.`;
+	const now = Date.now();
+	let sunsetNotice = '';
+
+	if (sunsetDate) {
+		sunsetNotice = sunsetDate.getTime() <= now
+			? `may become unavailable at any time. Sunset: ${formatDate(sunsetDate)}.`
+			: `may become unavailable on ${formatDate(sunsetDate)}.`;
 	}
 
-	const isFutureDeprecation = deprecationDate.getTime() > Date.now();
+	if (!deprecationDate) {
+		return `Functionality used by this request ${sunsetNotice}`;
+	}
+
+	const isFutureDeprecation = deprecationDate.getTime() > now;
 	const message = isFutureDeprecation
 		? `This request uses functionality that will be deprecated on ${formatDate(deprecationDate)}`
 		: 'This request uses deprecated functionality';
 
-	return sunsetDate ? `${message} ${isFutureDeprecation ? 'and' : 'that'} may become unavailable on ${formatDate(sunsetDate)}.` : `${message}.`;
+	return sunsetNotice ? `${message} ${isFutureDeprecation ? 'and' : 'that'} ${sunsetNotice}` : `${message}.`;
 };
 
 export const createWarningHandler = (onWarning: (message: string) => void) => {
