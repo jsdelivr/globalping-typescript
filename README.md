@@ -184,5 +184,11 @@ If `false` (default), known API errors are not thrown as exceptions. See the Err
 
 A transport-level timeout in ms for every HTTP request made by the library. The default value is 30 seconds, and you shouldn't need to change this.
 
+`onWarning: false | ((message: string) => void)`
+
+By default, the client calls `console.warn` when the API responds with a `Deprecation` or `Sunset` header. When available, the warning includes the sunset date and a link to the relevant documentation.
+
+We recommend monitoring these warnings so you can take any necessary action in advance. You can pass a callback to forward warnings to your own logger or `false` to disable them.
+
 ## Development
 Please refer to [CONTRIBUTING.md](CONTRIBUTING.md) for more information.

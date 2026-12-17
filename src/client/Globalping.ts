@@ -23,12 +23,14 @@ import {
 } from '../openapi-ts/index.js';
 
 import { wait } from '../utils.js';
+import { createWarningHandler } from './warnings.js';
 
 export type GlobalpingOptions<ThrowOnKnownErrors> = {
 	auth?: string;
 	userAgent?: string;
 	throwApiErrors?: ThrowOnKnownErrors;
 	timeout?: number;
+	onWarning?: false | ((message: string) => void);
 };
 
 export type AwaitMeasurementOptions = {
@@ -41,7 +43,7 @@ export class Globalping<ThrowApiErrors extends boolean = false> {
 	private readonly throwApiErrors: ThrowApiErrors;
 	private readonly timeout: number;
 
-	constructor ({ auth, userAgent, throwApiErrors, timeout }: GlobalpingOptions<ThrowApiErrors> = {}) {
+	constructor ({ auth, userAgent, throwApiErrors, timeout, onWarning = message => console.warn(message) }: GlobalpingOptions<ThrowApiErrors> = {}) {
 		this.userAgent = userAgent ?? `globalping-typescript/${pkg.version} (https://github.com/jsdelivr/globalping-typescript)`;
 		this.throwApiErrors = throwApiErrors ?? false as ThrowApiErrors;
 		this.timeout = timeout ?? 30000;
@@ -60,6 +62,15 @@ export class Globalping<ThrowApiErrors extends boolean = false> {
 				}));
 			},
 		}));
+
+		if (onWarning) {
+			const warn = createWarningHandler(onWarning);
+
+			this.client.interceptors.response.use((response, request, options) => {
+				warn(response.headers, `${request.method} ${options.url}`, response.url || request.url);
+				return response;
+			});
+		}
 	}
 
 	/**
