@@ -200,9 +200,11 @@ The callback receives the formatted message and a `WarningDetails` object with t
 We recommend logging all warnings so developers can investigate them. In addition, we recommend proactively notifying users through your application's usual notification channels, such as in-app alerts or email, in two cases:
 
 - If `details.audiences.includes('users')`, show the warning to users who can take action.
-- If the warning is for developers only and includes a `sunsetDate`, prompt users who manage their own installation to check for a newer compatible version before that date.
+- If the warning is for developers only and includes a `sunsetDate`, prompt users who manage their own installation to check for a newer compatible version before that date, or as soon as possible if it has already passed.
 
 In both cases, include the documentation link when available.
+
+We recommend deduplicating user notifications using `documentationUrl`, `audiences`, and `sunsetDate` together. The `title` may vary between requests for the same change.
 
 ## Development
 Please refer to [CONTRIBUTING.md](CONTRIBUTING.md) for more information.
