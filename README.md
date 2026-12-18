@@ -184,11 +184,25 @@ If `false` (default), known API errors are not thrown as exceptions. See the Err
 
 A transport-level timeout in ms for every HTTP request made by the library. The default value is 30 seconds, and you shouldn't need to change this.
 
-`onWarning: false | ((message: string) => void)`
+`onWarning: false | ((message: string, details: WarningDetails) => void)`
 
 By default, the client calls `console.warn` when the API responds with a `Deprecation` or `Sunset` header. When available, the warning includes the sunset date and a link to the relevant documentation.
 
 We recommend monitoring these warnings so you can take any necessary action in advance. You can pass a callback to forward warnings to your own logger or `false` to disable them.
+
+The callback receives the formatted message and a `WarningDetails` object with the following fields:
+
+- `audiences` — an array containing `'developers'`, `'users'`, or both.
+- `deprecationDate` and `sunsetDate` — each a `Date` or `null` if unavailable.
+- `title` and `documentationUrl` — each a string or `null` if unavailable.
+- `successorUrls` — an array of replacement URLs, empty if none are provided.
+
+We recommend logging all warnings so developers can investigate them. In addition, we recommend proactively notifying users through your application's usual notification channels, such as in-app alerts or email, in two cases:
+
+- If `details.audiences.includes('users')`, show the warning to users who can take action.
+- If the warning is for developers only and includes a `sunsetDate`, prompt users who manage their own installation to check for a newer compatible version before that date.
+
+In both cases, include the documentation link when available.
 
 ## Development
 Please refer to [CONTRIBUTING.md](CONTRIBUTING.md) for more information.

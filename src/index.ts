@@ -1,5 +1,6 @@
 export * from './client/Globalping.js';
 export { default } from './client/Globalping.js';
+export type { WarningDetails } from './client/warnings.js';
 export * from './errors/ApiError.js';
 export * from './errors/HttpError.js';
 

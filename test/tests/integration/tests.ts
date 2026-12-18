@@ -1,7 +1,7 @@
 import { JSDOM } from 'jsdom';
 import { assert } from 'chai';
 import fetchMock from 'fetch-mock';
-import { Globalping, ApiError } from '../../../src/index.js';
+import { Globalping, ApiError, type WarningDetails } from '../../../src/index.js';
 import type { TypedMeasurementRequest } from '../../../src/types.js';
 import { type CreateMeasurementError, MeasurementStatus } from '../../../src/openapi-ts/index.js';
 
@@ -76,6 +76,65 @@ describe('Globalping', () => {
 				assert.deepEqual(warnings, message ? [ `[Globalping] [POST /v1/measurements] ${message}` ] : []);
 			});
 		}
+
+		it('exposes warning details without changing the message', async () => {
+			const warnings: [string, WarningDetails][] = [];
+			const client = new Globalping({ onWarning: (message, info) => warnings.push([ message, info ]) });
+			const links = `${Link}; title="Sign in"; audience="developers users", </v2/probes>; rel=successor-version`;
+			fetchMock.get('/v1/probes', { headers: { Deprecation, Sunset, Link: links }, body: [] });
+			await client.listProbes();
+
+			assert.deepEqual(warnings, [ [
+				`[Globalping] [GET /v1/probes] Sign in. Sunset: February 1, 2101. Use https://api.globalping.io/v2/probes instead.${details}`,
+				{
+					audiences: [ 'developers', 'users' ],
+					deprecationDate: new Date('2023-01-01'),
+					sunsetDate: new Date(Sunset),
+					documentationUrl: 'https://globalping.io/guide',
+					successorUrls: [ 'https://api.globalping.io/v2/probes' ],
+					title: 'Sign in',
+				},
+			] ]);
+		});
+
+		for (const [ headers, deprecationDate, sunsetDate ] of [
+			[{ Deprecation }, new Date('2023-01-01'), null ],
+			[{ Sunset }, null, new Date(Sunset) ],
+		] as const) {
+			it(`defaults to developers and reports only the supplied date for ${JSON.stringify(headers)}`, async () => {
+				const warnings: WarningDetails[] = [];
+				const client = new Globalping({ onWarning: (_, info) => warnings.push(info) });
+				fetchMock.get('/v1/probes', { headers, body: [] });
+				await client.listProbes();
+
+				assert.deepEqual(warnings, [{
+					audiences: [ 'developers' ],
+					deprecationDate,
+					sunsetDate,
+					documentationUrl: null,
+					successorUrls: [],
+					title: null,
+				}]);
+			});
+		}
+
+		it('deduplicates equivalent audiences and keeps distinct audiences per link', async () => {
+			const audiences: WarningDetails['audiences'][] = [];
+			const client = new Globalping({ onWarning: (_, info) => audiences.push(info.audiences) });
+
+			for (const [ links, expected ] of [
+				[ `${Link}; audience="users developers users", ${sunsetLink}; audience="developers users"`, [ [ 'developers', 'users' ] ] ],
+				[ `${Link}; AUDIENCE="DEVELOPERS  USERS other"`, [] ],
+				[ `${Link}; audience=users, ${sunsetLink}; audience=unknown`, [ [ 'users' ], [ 'developers' ] ] ],
+				[ `${Link}; title="Another warning"`, [ [ 'developers' ] ] ],
+				[ `${Link}, ${sunsetLink}; audience=developers`, [] ],
+			] satisfies [string, typeof audiences][]) {
+				audiences.length = 0;
+				fetchMock.getOnce('/v1/probes', { headers: { Deprecation, Link: links }, body: [] });
+				await client.listProbes();
+				assert.deepEqual(audiences, expected);
+			}
+		});
 
 		it('resolves warning links against the final response URL after a redirect', async () => {
 			const warnings: string[] = [];
@@ -167,10 +226,10 @@ describe('Globalping', () => {
 		});
 
 		it('warns by default and allows disabling warnings', async () => {
-			const warnings: string[] = [];
+			const warnings: unknown[][] = [];
 			const client = new Globalping();
 			const warn = console.warn;
-			console.warn = message => warnings.push(message);
+			console.warn = (...args) => warnings.push(args);
 
 			try {
 				fetchMock.get('/v1/probes', { headers: { Deprecation }, body: [] });
@@ -178,7 +237,11 @@ describe('Globalping', () => {
 				await client.listProbes();
 				await client.getLimits();
 				await new Globalping({ onWarning: false }).listProbes();
-				assert.deepEqual(warnings, [ `[Globalping] [GET /v1/probes] ${deprecated}.`, `[Globalping] [GET /v1/limits] ${deprecated}.` ]);
+
+				assert.deepEqual(warnings, [
+					[ `[Globalping] [GET /v1/probes] ${deprecated}.` ],
+					[ `[Globalping] [GET /v1/limits] ${deprecated}.` ],
+				]);
 			} finally {
 				console.warn = warn;
 			}
