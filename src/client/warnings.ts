@@ -1,24 +1,47 @@
 import { parseDeprecationHeader, parseLinkHeader, parseSunsetHeader } from '../utils.js';
 
+export type WarningDetails = {
+	audiences: ('developers' | 'users')[];
+	deprecationDate: Date | null;
+	sunsetDate: Date | null;
+	documentationUrl: string | null;
+	successorUrls: string[];
+	title: string | null;
+};
+
+export type WarningHandler = (message: string, details: WarningDetails) => void;
+
 const formatDate = (date: Date) => date.toLocaleDateString('en-US', { dateStyle: 'long', timeZone: 'UTC' });
+
+const parseAudiences = (value?: string): WarningDetails['audiences'] => {
+	const tokens = value?.toLowerCase().split(/\s+/);
+
+	if (!tokens?.includes('users')) {
+		return [ 'developers' ];
+	}
+
+	return tokens.includes('developers') ? [ 'developers', 'users' ] : [ 'users' ];
+};
 
 const groupWarningLinks = (header: string, baseUrl: string) => {
 	const groups = [];
 	const successorUrls = new Set<string>();
 	let documentationUrl: string | undefined;
 	let title = '';
+	let audiences = parseAudiences();
 
 	// Each deprecation or sunset link starts a group with the successors that follow it.
 	for (const { url, relations, attributes } of parseLinkHeader(header, baseUrl)) {
 		if (relations.includes('deprecation') || relations.includes('sunset')) {
 			// Finish the previous group before starting a new one.
 			if (documentationUrl !== undefined) {
-				groups.push({ documentationUrl, title, successorUrls: [ ...successorUrls ] });
+				groups.push({ documentationUrl, title, audiences, successorUrls: [ ...successorUrls ] });
 			}
 
 			successorUrls.clear();
 			documentationUrl = url;
 			title = attributes.get('title')?.trim() ?? '';
+			audiences = parseAudiences(attributes.get('audience'));
 		}
 
 		if (url && relations.includes('successor-version')) {
@@ -27,7 +50,7 @@ const groupWarningLinks = (header: string, baseUrl: string) => {
 	}
 
 	// Finish the last group, or create a generic warning if there's no documentation link.
-	groups.push({ documentationUrl: documentationUrl ?? '', title, successorUrls: [ ...successorUrls ] });
+	groups.push({ documentationUrl: documentationUrl ?? '', title, audiences, successorUrls: [ ...successorUrls ] });
 	return groups;
 };
 
@@ -58,7 +81,7 @@ const formatWarning = (title: string, deprecationDate: Date | null, sunsetDate: 
 	return sunsetNotice ? `${message} ${isFutureDeprecation ? 'and' : 'that'} ${sunsetNotice}` : `${message}.`;
 };
 
-export const createWarningHandler = (onWarning: (message: string) => void) => {
+export const createWarningHandler = (onWarning: WarningHandler) => {
 	const seenWarnings = new Set<string>();
 
 	return (headers: Headers, operation: string, baseUrl: string) => {
@@ -69,9 +92,9 @@ export const createWarningHandler = (onWarning: (message: string) => void) => {
 			return;
 		}
 
-		for (const { documentationUrl, title, successorUrls } of groupWarningLinks(headers.get('Link') ?? '', baseUrl)) {
+		for (const { documentationUrl, title, audiences, successorUrls } of groupWarningLinks(headers.get('Link') ?? '', baseUrl)) {
 			const warningKey = JSON.stringify([
-				operation, deprecationDate, sunsetDate, documentationUrl, title, [ ...successorUrls ].sort(),
+				operation, deprecationDate, sunsetDate, documentationUrl, title, audiences, [ ...successorUrls ].sort(),
 			]);
 
 			if (seenWarnings.has(warningKey)) {
@@ -93,7 +116,14 @@ export const createWarningHandler = (onWarning: (message: string) => void) => {
 			}
 
 			// A failing logger must never change the request result.
-			void Promise.resolve().then(() => onWarning(`[Globalping] [${operation}] ${message}`)).catch(() => {});
+			void Promise.resolve().then(() => onWarning(`[Globalping] [${operation}] ${message}`, {
+				audiences,
+				deprecationDate: deprecationDate && new Date(deprecationDate),
+				sunsetDate: sunsetDate && new Date(sunsetDate),
+				documentationUrl: documentationUrl || null,
+				successorUrls,
+				title: title || null,
+			})).catch(() => {});
 		}
 	};
 };

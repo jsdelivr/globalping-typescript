@@ -23,14 +23,14 @@ import {
 } from '../openapi-ts/index.js';
 
 import { wait } from '../utils.js';
-import { createWarningHandler } from './warnings.js';
+import { createWarningHandler, type WarningHandler } from './warnings.js';
 
 export type GlobalpingOptions<ThrowOnKnownErrors> = {
 	auth?: string;
 	userAgent?: string;
 	throwApiErrors?: ThrowOnKnownErrors;
 	timeout?: number;
-	onWarning?: false | ((message: string) => void);
+	onWarning?: false | WarningHandler;
 };
 
 export type AwaitMeasurementOptions = {
